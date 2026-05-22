@@ -3,109 +3,206 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>2D Car Runner Prototype</title>
+    <title>Advanced 2D Cyber-Runner</title>
     <style>
         body {
             margin: 0;
-            background-color: #222;
+            background-color: #0b0c10;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
-            font-family: sans-serif;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             overflow: hidden;
         }
         #gameCanvas {
-            border: 4px solid #fff;
-            background-color: #333;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 2px solid #1f2833;
+            border-radius: 8px;
+            background-color: #1a1a1a;
+            box-shadow: 0 20px 50px rgba(0, 255, 200, 0.15);
         }
     </style>
 </head>
 <body>
 
-    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <canvas id="gameCanvas" width="450" height="700"></canvas>
 
 <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // 1. Setup Lanes and Player
-    const LANES = [80, 200, 320]; // Center X coordinate of each lane
-    let currentLane = 1;          // Start in the middle lane (index 1)
-
-    let player = {
-        x: LANES[currentLane],
-        y: 500,
-        width: 45,
-        height: 75,
-        color: "#007bff" // Blue car
-    };
-
-    // 2. Obstacles (Enemy cars)
-    let obstacle = {
-        x: LANES[Math.floor(Math.random() * LANES.length)],
-        y: -100,
-        width: 45,
-        height: 75,
-        speed: 5,
-        color: "#dc3545" // Red car
-    };
-
+    // Game Matrix Setup
+    const LANES = [90, 225, 360]; 
+    let currentLane = 1;
     let score = 0;
     let gameOver = false;
+    let roadOffset = 0;
 
-    // 3. Control Event Listener (Left / Right Arrow Keys)
+    // Player Data Structure
+    let player = {
+        x: LANES[currentLane],
+        y: 550,
+        width: 50,
+        height: 90,
+        targetX: LANES[currentLane],
+        primaryColor: "#00f2fe", // Cyber Blue
+        secondaryColor: "#4facfe"
+    };
+
+    // Obstacle Data Structure
+    let obstacle = {
+        x: LANES[Math.floor(Math.random() * LANES.length)],
+        y: -120,
+        width: 50,
+        height: 90,
+        speed: 7,
+        primaryColor: "#ff0844", // Neon Pink/Red
+        secondaryColor: "#ffb199"
+    };
+
+    // Particle System Engine for Exhaust Thrusters
+    let particles = [];
+    function createThrustParticle(x, y) {
+        particles.push({
+            x: x + (Math.random() * 10 - 5),
+            y: y,
+            size: Math.random() * 4 + 2,
+            speedY: Math.random() * 3 + 4,
+            alpha: 1
+        });
+    }
+
+    // Input Controller
     window.addEventListener("keydown", (e) => {
         if (gameOver) {
-            if (e.key === "Enter" || e.key === " ") {
-                resetGame();
-            }
+            if (e.key === "Enter" || e.key === " ") resetGame();
             return;
         }
-
         if (e.key === "ArrowLeft" && currentLane > 0) {
             currentLane--;
         } else if (e.key === "ArrowRight" && currentLane < 2) {
             currentLane++;
         }
+        player.targetX = LANES[currentLane];
     });
 
-    // 4. Reset Function
     function resetGame() {
         currentLane = 1;
         player.x = LANES[currentLane];
-        obstacle.y = -100;
+        player.targetX = LANES[currentLane];
+        obstacle.y = -120;
         obstacle.x = LANES[Math.floor(Math.random() * LANES.length)];
-        obstacle.speed = 5;
+        obstacle.speed = 7;
         score = 0;
+        particles = [];
         gameOver = false;
     }
 
-    // 5. Main Game Loop
+    // Advanced Vehicle Rendering Engine
+    function drawCar(x, y, w, h, baseCol, accentCol, isPlayer) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        // 1. Drop Shadow (Ambient Occlusion effect)
+        ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+        ctx.fillRect(-w/2 + 4, 10, w, h, 10);
+
+        // 2. Wheels (4 distinct corners)
+        ctx.fillStyle = "#111111";
+        const wheelW = 10, wheelH = 18;
+        ctx.fillRect(-w/2 - 2, 10, wheelW, wheelH);         // Front Left
+        ctx.fillRect(w/2 - wheelW + 2, 10, wheelW, wheelH);  // Front Right
+        ctx.fillRect(-w/2 - 2, h - 25, wheelW, wheelH);     // Rear Left
+        ctx.fillRect(w/2 - wheelW + 2, h - 25, wheelW, wheelH); // Rear Right
+
+        // 3. Main Aerodynamic Chassis Base
+        let bodyGrad = ctx.createLinearGradient(-w/2, 0, w/2, 0);
+        bodyGrad.addColorStop(0, baseCol);
+        bodyGrad.addColorStop(0.5, accentCol);
+        bodyGrad.addColorStop(1, baseCol);
+        ctx.fillStyle = bodyGrad;
+        
+        // Custom path rounded racing chassis
+        ctx.beginPath();
+        ctx.moveTo(0, 0); // Nose
+        ctx.quadraticCurveTo(w/2, 5, w/2, 20); // Front right wing
+        ctx.lineTo(w/2 - 2, h - 15); // Side right
+        ctx.quadraticCurveTo(w/2, h, 0, h); // Rear bumper
+        ctx.quadraticCurveTo(-w/2, h, -w/2 + 2, h - 15); // Side left
+        ctx.lineTo(-w/2, 20); // Side left
+        ctx.quadraticCurveTo(-w/2, 5, 0, 0); // Front left wing
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Cabin Glass Windshield
+        let glassGrad = ctx.createLinearGradient(0, 25, 0, 55);
+        glassGrad.addColorStop(0, "#2c3e50");
+        glassGrad.addColorStop(1, "#000000");
+        ctx.fillStyle = glassGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 25);
+        ctx.lineTo(w/3, 33);
+        ctx.lineTo(w/3, 55);
+        ctx.lineTo(-w/3, 55);
+        ctx.lineTo(-w/3, 33);
+        ctx.closePath();
+        ctx.fill();
+
+        // 5. High-performance Headlights / Taillights
+        if (isPlayer) {
+            // Neon Cyan Headlights
+            ctx.fillStyle = "#00f2fe";
+            ctx.fillRect(-w/3, 2, 8, 4);
+            ctx.fillRect(w/3 - 8, 2, 8, 4);
+        } else {
+            // Hot Red Brakelights
+            ctx.fillStyle = "#ff0844";
+            ctx.fillRect(-w/3, h - 4, 10, 4);
+            ctx.fillRect(w/3 - 10, h - 4, 10, 4);
+        }
+
+        // 6. Spoiler Wing
+        ctx.fillStyle = "#111111";
+        ctx.fillRect(-w/2 - 4, h - 8, w + 8, 6);
+
+        ctx.restore();
+    }
+
+    // Core Logical Compute Step
     function update() {
         if (!gameOver) {
-            // Smoothly slide player to the selected lane X coordinate
-            let targetX = LANES[currentLane];
-            player.x += (targetX - player.x) * 0.3;
+            // Dynamic Road Scrolling Animation
+            roadOffset += obstacle.speed;
+            if (roadOffset >= 80) roadOffset = 0;
 
-            // Move obstacle down the screen
-            obstacle.y += obstacle.speed;
+            // X-Axis Lerping (Linear Interpolation for organic turning weight)
+            player.x += (player.targetX - player.x) * 0.25;
 
-            // Reset obstacle when it leaves the screen
-            if (obstacle.y > canvas.height) {
-                obstacle.y = -100;
-                obstacle.x = LANES[Math.floor(Math.random() * LANES.length)];
-                score++;
-                obstacle.speed += 0.4; // Make the game faster and harder
+            // Engine Particle Generator pipeline
+            createThrustParticle(player.x - 12, player.y + player.height);
+            createThrustParticle(player.x + 12, player.y + player.height);
+
+            // Update existing layout of particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].y += particles[i].speedY;
+                particles[i].alpha -= 0.04;
+                if (particles[i].alpha <= 0) particles.splice(i, 1);
             }
 
-            // Simple Collision Detection (AABB bounding box)
-            // Centering correction adjustment since player.x is the center of the car
-            let pLeft = player.x - player.width / 2;
-            let pRight = player.x + player.width / 2;
-            let oLeft = obstacle.x - obstacle.width / 2;
-            let oRight = obstacle.x + obstacle.width / 2;
+            // Obstacle logic loop
+            obstacle.y += obstacle.speed;
+            if (obstacle.y > canvas.height) {
+                obstacle.y = -120;
+                obstacle.x = LANES[Math.floor(Math.random() * LANES.length)];
+                score++;
+                obstacle.speed += 0.35; // Increment performance pacing
+            }
+
+            // Axis-Aligned Bounding Box (AABB) Collision detection parameters
+            let pLeft = player.x - player.width / 2 + 4;
+            let pRight = player.x + player.width / 2 - 4;
+            let oLeft = obstacle.x - obstacle.width / 2 + 4;
+            let oRight = obstacle.x + obstacle.width / 2 - 4;
 
             if (pLeft < oRight && pRight > oLeft && player.y < obstacle.y + obstacle.height && player.y + player.height > obstacle.y) {
                 gameOver = true;
@@ -113,60 +210,69 @@
         }
     }
 
-    // 6. Draw everything on Canvas
+    // Render Matrix Compilation
     function draw() {
-        // Clear screen with asphalt gray
-        ctx.fillStyle = "#3a3a3a";
+        // Deep Obsidian Asphalt backdrop
+        ctx.fillStyle = "#1f2421";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Draw Lane Strips (Road lines)
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 4;
-        ctx.setLineDash([20, 20]); // Dashed line effect
+        // Draw Motion Lane Markers
+        ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+        const stripW = 6, stripH = 40, gap = 40;
         
-        ctx.beginPath();
-        ctx.moveTo(140, 0); ctx.lineTo(140, canvas.height);
-        ctx.moveTo(260, 0); ctx.lineTo(260, canvas.height);
-        ctx.stroke();
+        for (let y = -80 + roadOffset; y < canvas.height; y += stripH + gap) {
+            ctx.fillRect(156, y, stripW, stripH);
+            ctx.fillRect(291, y, stripW, stripH);
+        }
 
-        // Draw Player Car
-        ctx.fillStyle = player.color;
-        ctx.fillRect(player.x - player.width / 2, player.y, player.width, player.height);
+        // Render Exhaust Flame Trails
+        particles.forEach(p => {
+            ctx.fillStyle = `rgba(0, 242, 254, ${p.alpha})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
 
-        // Draw Obstacle Car
-        ctx.fillStyle = obstacle.color;
-        ctx.fillRect(obstacle.x - obstacle.width / 2, obstacle.y, obstacle.width, obstacle.height);
+        // Instantiate Car Models
+        drawCar(player.x, player.y, player.width, player.height, player.primaryColor, player.secondaryColor, true);
+        drawCar(obstacle.x, obstacle.y, obstacle.width, obstacle.height, obstacle.primaryColor, obstacle.secondaryColor, false);
 
-        // Draw Score UI
+        // Heads-up Display (HUD) Styling
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 24px Arial";
-        ctx.setLineDash([]); // Reset line dashes so text isn't weird
-        ctx.fillText(`Score: ${score}`, 20, 40);
+        ctx.font = "900 22px 'Segoe UI'";
+        ctx.fillText("SCORE", 25, 40);
+        ctx.fillStyle = "#00f2fe";
+        ctx.font = "900 32px 'Segoe UI'";
+        ctx.fillText(score.toString().padStart(3, '0'), 25, 75);
 
-        // Game Over Overlay
+        // Game Over Glass-Morphism UI Block
         if (gameOver) {
-            ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+            ctx.fillStyle = "rgba(11, 12, 16, 0.85)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            ctx.fillStyle = "#ffc107";
-            ctx.font = "bold 30px Arial";
+            // Glowing Text Edge Styling
+            ctx.shadowColor = "#ff0844";
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = "#ff0844";
+            ctx.font = "900 42px 'Segoe UI'";
             ctx.textAlign = "center";
-            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
+            ctx.fillText("CRASH DETECTED", canvas.width / 2, canvas.height / 2 - 20);
             
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "18px Arial";
-            ctx.fillText("Press SPACEBAR or ENTER to Restart", canvas.width / 2, canvas.height / 2 + 20);
-            ctx.textAlign = "left"; // Reset alignment
+            ctx.shadowBlur = 0; // Clear Shadow state
+            ctx.fillStyle = "#c5a1ff";
+            ctx.font = "600 16px 'Segoe UI'";
+            ctx.fillText("PRESS ENTER OR SPACE TO REBOOT", canvas.width / 2, canvas.height / 2 + 30);
+            ctx.textAlign = "left";
         }
     }
 
+    // High Performance Hardware Frame Driver
     function loop() {
         update();
         draw();
         requestAnimationFrame(loop);
     }
 
-    // Start the game loop
     loop();
 </script>
 
